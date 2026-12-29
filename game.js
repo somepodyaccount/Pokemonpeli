@@ -35,18 +35,34 @@ const nappi = {};
 addEventListener('keydown', e => nappi[e.key]=true);
 addEventListener('keyup', e => nappi[e.key]=false);
 addEventListener('blur', () => Object.keys(nappi).forEach(k=>nappi[k]=false));
-document.querySelectorAll('[data-k]').forEach(b=>{
-  b.onpointerdown = () => nappi[b.dataset.k]=true;
-  b.onpointerup = b.onpointerleave = b.onpointercancel = () => nappi[b.dataset.k]=false;
-});
+// sormiohjain: paina mihin tahansa kartalla ja vedä
+const tatti = $('#tatti');
+let veto = null;
+const loppu = () => { veto=null; tatti.hidden=true; };
+c.onpointerdown = e => {
+  veto={x:e.clientX,y:e.clientY,dx:0,dy:0};
+  c.setPointerCapture(e.pointerId);
+  tatti.hidden=false; tatti.style.left=e.clientX+'px'; tatti.style.top=e.clientY+'px';
+  tatti.firstElementChild.style.translate='0 0';
+};
+c.onpointermove = e => {
+  if(!veto) return;
+  let x=e.clientX-veto.x, y=e.clientY-veto.y;
+  const m=Math.max(1,Math.hypot(x,y)/40); x/=m; y/=m;
+  tatti.firstElementChild.style.translate=`${x}px ${y}px`;
+  const kuollut=Math.hypot(x,y)<8;
+  veto.dx=kuollut?0:x/40; veto.dy=kuollut?0:y/40;
+};
+c.onpointerup = c.onpointercancel = loppu;
 
 let matka = 0, ed = 0;
 function paivita(dt){
   if(ikkuna.open) return;
-  const dx = !!(nappi.ArrowRight||nappi.d) - !!(nappi.ArrowLeft||nappi.a);
-  const dy = !!(nappi.ArrowDown||nappi.s) - !!(nappi.ArrowUp||nappi.w);
+  let dx = !!(nappi.ArrowRight||nappi.d) - !!(nappi.ArrowLeft||nappi.a);
+  let dy = !!(nappi.ArrowDown||nappi.s) - !!(nappi.ArrowUp||nappi.w);
+  if(veto){ dx=veto.dx; dy=veto.dy; }
   if(!dx && !dy) return;
-  const askel = (3.5 + p.tasot.kengat*.6)*dt/Math.hypot(dx,dy);
+  const askel = (3.5 + p.tasot.kengat*.6)*dt/Math.max(1,Math.hypot(dx,dy));
   const voi = (x,y) => !ruutu(Math.round(x),Math.round(y)).vesi;
   const vx=p.x, vy=p.y;
   if(voi(p.x+dx*askel,p.y)) p.x+=dx*askel;
@@ -90,6 +106,8 @@ function piirraMonsteri(cv,m){
 // --- taistelu ---
 function taistelu(alue){
   Object.keys(nappi).forEach(k=>nappi[k]=false);
+  loppu();
+  navigator.vibrate?.(200);
   const m=arvoMonsteri(alue), h=HARVINAISUUDET[m.h];
   let hp=h.hp, ohi=false;
   const nayta = teksti => {

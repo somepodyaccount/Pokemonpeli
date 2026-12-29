@@ -1,6 +1,6 @@
 # Monsterimaa
 
-Liiku nuolilla tai WASD:llä ja nappaa monstereita puskista.
+Liiku vetämällä sormella kartalla (tietokoneella nuolet tai WASD) ja nappaa monstereita puskista.
 
 - Oma hahmo: lisää taustaton kuva nimellä `assets/hahmo.png`.
 - Käynnistys: avaa `index.html`.
