@@ -60,6 +60,7 @@ progress::-webkit-progress-value{background:linear-gradient(#7df08a,#23a83c);bor
 #viesti{top:calc(96px + env(safe-area-inset-top))}
 #puhu{bottom:calc(120px + env(safe-area-inset-bottom))}
 nav{max-height:75dvh;overflow:auto}
+input{font:inherit;width:100%;padding:12px;margin-top:12px;border:2px solid #1d2b24;border-radius:10px;text-align:center;user-select:text;-webkit-user-select:text}
 </style>
 </head>
 <body>
@@ -73,7 +74,7 @@ nav{max-height:75dvh;overflow:auto}
 <button id="lyonti" aria-label="Lyö">⚔️</button>
 <div id="viesti" role="status"></div>
 <dialog id="ikkuna"></dialog>
-<div id="versio">Versio 6</div>
+<div id="versio">Versio 7</div>
 <script>onerror=m=>document.getElementById("viesti").textContent="Virhe: "+m;</script>
 <script>
 // paino = todennäköisyys prosentteina, kun monsteri kohdataan
@@ -598,6 +599,114 @@ for(const [k,n] of [['aseet','⚔️ Miekat'],['lemmikki','🐾 Lemmikki']]){
   const b=document.createElement('button'); b.textContent=n; b.onclick=()=>avaa(k); lista.append(b);
 }
 $('#lyonti').onpointerdown=e=>{ e.preventDefault(); lyo(); };
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
+<script>
+// --- versio 7: kaveripeli huonekoodilla (PeerJS) ---
+let peer=null, isanta=false, koodi='', tila='', yhteisSiemen=null, lahetys=0;
+const linjat=new Map(), kaverit=new Map();
+const omaSiemenArpa=arpa;
+arpa=function(x,y,s=0){ return omaSiemenArpa(x,y,yhteisSiemen===null?s:s+yhteisSiemen-p.siemen); };
+const laheta=(d,paitsi)=>linjat.forEach(l=>{ if(l!==paitsi&&l.open) l.send(d); });
+const bossi=()=>viholliset.find(v=>v.boss);
+const luku=n=>Number.isFinite(+n)?+n:0;
+
+function paivitaIkkuna(){ if(ikkuna.open&&$('#huone')) avaa('kaverit'); }
+function vastaanota(d,l){
+  if(d.t==='p'){
+    const id=isanta?l.peer:String(d.id);
+    const k={x:luku(d.x),y:luku(d.y),nimi:String(d.nimi).slice(0,12),taso:luku(d.taso),aika:Date.now()};
+    kaverit.set(id,k);
+    if(isanta) laheta({...k,t:'p',id},l);
+  } else if(d.t==='isku'&&isanta){
+    const b=bossi(); if(!b) return;
+    b.hp-=Math.max(0,luku(d.d));
+    if(b.hp<=0){ kaatui(b); viholliset=viholliset.filter(v=>v!==b); }
+  } else if(!isanta){
+    if(d.t==='alku'){ yhteisSiemen=luku(d.siemen); p.x=0; p.y=0; viholliset=[]; tila='Yhdistetty!'; paivitaIkkuna(); }
+    if(d.t==='boss'){
+      let b=bossi();
+      if(!d.b){ viholliset=viholliset.filter(v=>!v.boss); return; }
+      if(!b) viholliset.push(b={boss:true,lataus:0});
+      Object.assign(b,{x:luku(d.b.x),y:luku(d.b.y),hp:luku(d.b.hp),max:luku(d.b.max),lvl:luku(d.b.lvl),cd:99});
+      if(d.b.lataus>.5&&b.lataus<=0) b.lataus=luku(d.b.lataus);
+    }
+    if(d.t==='kaatui'){
+      viholliset=viholliset.filter(v=>!v.boss);
+      if(Math.hypot(p.x-d.x,p.y-d.y)<15) vanhaKaatui({boss:true,lvl:luku(d.lvl)});
+    }
+  }
+}
+function liita(l){
+  l.on('open',()=>{ linjat.set(l.peer,l); if(isanta) l.send({t:'alku',siemen:yhteisSiemen??p.siemen}); paivitaIkkuna(); });
+  l.on('data',d=>vastaanota(d,l));
+  l.on('close',()=>{ linjat.delete(l.peer); kaverit.delete(l.peer);
+    if(!isanta){ tila='Yhteys isäntään katkesi.'; kaverit.clear(); ilmoita(tila); } paivitaIkkuna(); });
+}
+function aloita(luo,syote){
+  if(!window.Peer){ tila='Yhteyskirjasto ei latautunut. Tarkista netti.'; return paivitaIkkuna(); }
+  peer?.destroy(); linjat.clear(); kaverit.clear(); isanta=luo;
+  koodi=luo?Array.from({length:5},()=>'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[Math.random()*31|0]).join(''):syote.trim().toUpperCase();
+  tila='Yhdistetään…';
+  peer=luo?new Peer('monsterimaa-'+koodi):new Peer();
+  peer.on('open',()=>{ if(luo){ tila='Huone on auki.'; paivitaIkkuna(); } else liita(peer.connect('monsterimaa-'+koodi)); });
+  if(luo) peer.on('connection',liita);
+  peer.on('error',e=>{ tila=e.type==='peer-unavailable'?'Huonetta ei löytynyt.':'Yhteysvirhe: '+e.type; ilmoita(tila); paivitaIkkuna(); });
+  paivitaIkkuna();
+}
+
+const vanhaKaatui=kaatui;
+kaatui=function(v){
+  if(v.boss&&isanta) laheta({t:'kaatui',lvl:v.lvl,x:v.x,y:v.y});
+  vanhaKaatui(v);
+};
+const vanhaLyo=lyo;
+lyo=function(){
+  const b=!isanta&&linjat.size?bossi():null;
+  if(!b) return vanhaLyo();
+  const ennen=b.hp; b.hp+=1e9; vanhaLyo();
+  const d=ennen+1e9-b.hp; b.hp=ennen;
+  if(d>0) laheta({t:'isku',d});
+};
+const paivitaEnnenKavereita=paivita;
+paivita=function(dt){
+  if(!isanta&&linjat.size) bossiAika=999;
+  else if(bossiAika>100) bossiAika=20;
+  paivitaEnnenKavereita(dt);
+};
+// ajastin eikä piirtosilmukka, jotta viestit kulkevat myös valikon ollessa auki
+setInterval(()=>{
+  if(!linjat.size) return;
+  laheta({t:'p',id:peer.id,x:p.x,y:p.y,nimi:p.nimi||'Kaveri',taso:taso()});
+  if(isanta){ const b=bossi(); laheta({t:'boss',b:b?{x:b.x,y:b.y,hp:b.hp,max:b.max,lvl:b.lvl,lataus:b.lataus}:null}); }
+},100);
+const piirraEnnenKavereita=piirra;
+piirra=function(t){
+  piirraEnnenKavereita(t);
+  const W=c.clientWidth, H=c.clientHeight;
+  for(const k of kaverit.values()){
+    if(Date.now()-k.aika>5000) continue;
+    const ox=W/2+(k.x-p.x)*48, oy=H/2+(k.y-p.y)*48;
+    const x=Math.max(30,Math.min(W-30,ox)), y=Math.max(140,Math.min(H-150,oy));
+    soikio(x,y+16,17,6,'#0005'); soikio(x,y+3,13,15,'#2f7de1'); soikio(x,y-16,12,12,'#f7c9a3'); soikio(x,y-25,14,7,'#e8a317');
+    g.font='bold 12px sans-serif'; g.textAlign='center'; g.lineWidth=3; g.strokeStyle='#000a'; g.fillStyle='#8fd3ff';
+    g.strokeText(`${k.nimi} Lv ${k.taso}`,x,y-38); g.fillText(`${k.nimi} Lv ${k.taso}`,x,y-38);
+  }
+};
+
+valikot.kaverit=()=>'<h2 id="huone">Kaveripeli</h2>'+(peer&&!peer.destroyed
+  ?`<p>${tila}</p><p>Huonekoodi</p><h1>${koodi.replace(/[^A-Z0-9]/g,'')}</h1><p>Pelaajia: ${linjat.size?(isanta?linjat.size+1:kaverit.size+1):1}</p><div class="napit"><button id="poistu">Poistu huoneesta</button></div>`
+  :`<p>${tila}</p><input id="nimi" maxlength="12" placeholder="Nimesi"><div class="napit"><button id="luo">Luo huone</button></div><input id="koodi" maxlength="5" placeholder="Huonekoodi" autocapitalize="characters"><div class="napit"><button id="liity">Liity</button></div>`);
+const avaaEnnenKavereita=avaa;
+avaa=function(n){
+  avaaEnnenKavereita(n);
+  if(n!=='kaverit') return;
+  const nimi=$('#nimi');
+  if(nimi){ nimi.value=p.nimi||''; nimi.oninput=()=>{ p.nimi=nimi.value; tallenna(); };
+    $('#luo').onclick=()=>aloita(true); $('#liity').onclick=()=>{ if($('#koodi').value.trim()) aloita(false,$('#koodi').value); }; }
+  else $('#poistu').onclick=()=>{ tallenna(); location.reload(); };
+};
+{ const b=document.createElement('button'); b.textContent='👥 Kaverit'; b.onclick=()=>avaa('kaverit'); lista.append(b); }
 </script>
 </body>
 </html>
