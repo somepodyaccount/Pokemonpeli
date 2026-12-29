@@ -53,6 +53,13 @@ progress::-webkit-progress-value{background:linear-gradient(#7df08a,#23a83c);bor
 #versio{position:fixed;left:8px;bottom:calc(8px + env(safe-area-inset-bottom));color:#fff;text-shadow:0 1px 3px #000}
 #puhu{position:fixed;z-index:1;left:50%;translate:-50%;bottom:calc(48px + env(safe-area-inset-bottom));white-space:nowrap}
 #puhu[hidden]{display:none}
+#lyonti{position:fixed;z-index:1;right:12px;bottom:calc(24px + env(safe-area-inset-bottom));width:84px;height:84px;border-radius:50%;font-size:36px}
+#elama{position:fixed;z-index:1;left:8px;right:72px;top:calc(66px + env(safe-area-inset-top));height:20px;background:#0009;border:2px solid #fff;border-radius:10px;overflow:hidden;color:#fff;text-align:center;font-size:12px}
+#elama i{position:absolute;left:0;top:0;bottom:0;background:#e0393e}
+#elama span{position:relative}
+#viesti{top:calc(96px + env(safe-area-inset-top))}
+#puhu{bottom:calc(120px + env(safe-area-inset-bottom))}
+nav{max-height:75dvh;overflow:auto}
 </style>
 </head>
 <body>
@@ -62,9 +69,11 @@ progress::-webkit-progress-value{background:linear-gradient(#7df08a,#23a83c);bor
 <nav hidden><button data-avaa="kauppa">🛒 Kauppa</button><button data-avaa="tehtavat">📜 Tehtävät</button><button data-avaa="reppu">🎒 Reppu</button><button data-avaa="dex">📖 Monsterikirja</button><button data-avaa="koti">🏠 Kylään</button></nav>
 <div id="tatti" hidden><i></i></div>
 <button id="puhu" hidden></button>
+<div id="elama"><i></i><span></span></div>
+<button id="lyonti" aria-label="Lyö">⚔️</button>
 <div id="viesti" role="status"></div>
 <dialog id="ikkuna"></dialog>
-<div id="versio">Versio 5</div>
+<div id="versio">Versio 6</div>
 <script>onerror=m=>document.getElementById("viesti").textContent="Virhe: "+m;</script>
 <script>
 // paino = todennäköisyys prosentteina, kun monsteri kohdataan
@@ -439,6 +448,156 @@ function silmukka(t){
 }
 requestAnimationFrame(silmukka);
 
+</script>
+<script>
+// --- versio 6: taistelu, bossit, miekat, taidot, lemmikit ---
+p.miekat ||= [0]; p.miekka ||= 0; p.taidot ||= {}; p.valinnat ||= 0; p.lemmikki ||= null;
+const MIEKAT=[['Puumiekka','common',5],['Rautamiekka','common',9],['Teräsmiekka','uncommon',14],['Myrkkyterä','uncommon',20],['Jäämiekka','rare',28],
+  ['Tulimiekka','rare',38],['Salamaterä','epic',52],['Varjoterä','epic',70],['Lohikäärmemiekka','legendary',100],['Tähtiterä','mythic',160]];
+// [nimi, kuvaus, lisä per valinta]
+const TAIDOT={voima:['💪 Voima','vahinko',.15],nopeus:['⚡ Nopeat kädet','hyökkäysnopeus',.1],jalka:['👟 Tuulijalka','liikenopeus',.07],
+  elama:['❤️ Elinvoima','elämä',.15],imu:['🩸 Elämänimu','parannus iskusta',.02],kaari:['🌀 Pyörähdys','iskun kantama',.12],
+  tupla:['✨ Tuplaisku','tuplavahingon mahdollisuus',.08],kilpi:['🛡️ Kilpi','vahingon torjunta',.07],kulta:['💰 Kultasormi','taistelurahat',.15]};
+const LEMMIKIT=[['nopeus','hyökkäysnopeus'],['jalka','liikenopeus'],['voima','vahinko'],['elama','elämä'],['kulta','taistelurahat']];
+const lemmikkiLisa=o=>(harv(o)+1)*.05*(o.v<0?1:1.2+o.v*.1);
+function lisa(k){
+  let a=(p.taidot[k]||0)*TAIDOT[k][2]*(1+taso()*.03);
+  if(p.lemmikki&&LEMMIKIT[p.lemmikki.id%5][0]===k) a+=lemmikkiLisa(p.lemmikki);
+  return a;
+}
+const maxHp=()=>Math.round((100+taso()*12)*(1+lisa('elama')));
+let hp=maxHp(), viholliset=[], isku=0, odotus=0, bossiAika=12, syntyAika=2;
+const kyla=(x,y)=>Math.hypot(x,y)<7;
+function ilmoita(t){ $('#viesti').textContent=t; clearTimeout(ilmoita.a); ilmoita.a=setTimeout(()=>$('#viesti').textContent='',3500); }
+
+function synnyta(boss){
+  for(let i=0;i<20;i++){
+    const k=Math.random()*7, r=boss?6:5+Math.random()*4, x=p.x+Math.cos(k)*r, y=p.y+Math.sin(k)*r;
+    if(kyla(x,y)||ruutu(Math.round(x),Math.round(y)).vesi) continue;
+    const et=Math.hypot(x,y);
+    const lvl=boss?Math.min(100,Math.max(5,Math.round(et/3+Math.random()*6))):Math.min(100,1+Math.floor((et-7)/5));
+    const max=boss?150+lvl*45:18+lvl*11;
+    viholliset.push({x,y,boss,lvl,hp:max,max,cd:1,lataus:0});
+    if(boss) ilmoita(`⚠️ BOSS taso ${lvl} ilmestyi!`);
+    return;
+  }
+}
+function satu(maara){
+  hp-=Math.max(1,Math.round(maara*(1-Math.min(.7,lisa('kilpi')))));
+  if(hp>0) return;
+  p.raha=Math.floor(p.raha*.9); p.x=0; p.y=0; hp=maxHp(); viholliset=[]; loppu(); tallenna();
+  ilmoita('Kuolit! Heräsit kylässä, −10 % rahoista.');
+}
+function kaatui(v){
+  const raha=Math.round((v.boss?v.lvl*20:3+v.lvl*2)*(1+lisa('kulta')));
+  p.raha+=raha; p.xp+=v.boss?v.lvl*30:5+v.lvl*4;
+  if(v.boss){
+    const i=Math.max(1,Math.min(9,Math.floor(v.lvl/11)+(Math.random()*3|0)));
+    let palkinto=`sait miekan: ${MIEKAT[i][0]}`;
+    if(p.miekat.includes(i)){ p.raha+=i*60; palkinto=`${MIEKAT[i][0]} oli jo, +${i*60} €`; }
+    else { p.miekat.push(i); if(i>p.miekka) p.miekka=i; }
+    ilmoita(`Boss kaatui! +${raha} €, ${palkinto}`);
+  }
+  tallenna();
+}
+function lyo(){
+  if(ikkuna.open||odotus>0) return;
+  odotus=.55/(1+lisa('nopeus')); isku=.18;
+  const kantama=1.6*(1+lisa('kaari'));
+  for(const v of viholliset){
+    if(Math.hypot(v.x-p.x,v.y-p.y)>kantama+(v.boss?.6:0)) continue;
+    let d=(6+MIEKAT[p.miekka][2]+taso()*2+p.tasot.keppi*4)*(1+lisa('voima'));
+    if(Math.random()<lisa('tupla')) d*=2;
+    v.hp-=d; hp=Math.min(maxHp(),hp+d*Math.min(.3,lisa('imu')));
+    if(v.hp<=0) kaatui(v);
+  }
+  viholliset=viholliset.filter(v=>v.hp>0);
+}
+function valitseTaito(){
+  loppu(); Object.keys(nappi).forEach(k=>nappi[k]=false);
+  const kortit=Object.keys(TAIDOT).sort(()=>Math.random()-.5).slice(0,3);
+  ikkuna.innerHTML=`<h2>Taso ${p.valinnat+2}! Valitse taito</h2>`+kortit.map(k=>`<div class="napit"><button data-t="${k}" style="width:100%">${TAIDOT[k][0]} ${(p.taidot[k]||0)+1}<br><small>+ ${TAIDOT[k][1]}</small></button></div>`).join('');
+  ikkuna.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{ p.taidot[b.dataset.t]=(p.taidot[b.dataset.t]||0)+1; p.valinnat++; hp=maxHp(); tallenna(); ikkuna.close(); });
+  ikkuna.showModal();
+}
+
+const vanhaPaivita=paivita;
+paivita=function(dt){
+  if(ikkuna.open) return;
+  if(p.valinnat<taso()-1) return valitseTaito();
+  vanhaPaivita(dt*(1+lisa('jalka')));
+  if(ikkuna.open) return;
+  odotus-=dt; isku-=dt;
+  if(nappi[' ']) lyo();
+  if(kyla(p.x,p.y)){ viholliset=[]; hp=Math.min(maxHp(),hp+dt*30); return; }
+  if((syntyAika-=dt)<0){ syntyAika=2.5; if(viholliset.filter(v=>!v.boss).length<4) synnyta(false); }
+  if(!viholliset.some(v=>v.boss)&&(bossiAika-=dt)<0){ bossiAika=30+Math.random()*40; synnyta(true); }
+  for(const v of viholliset){
+    const dx=p.x-v.x, dy=p.y-v.y, m=Math.hypot(dx,dy)||1;
+    v.cd-=dt;
+    if(v.lataus>0){
+      if((v.lataus-=dt)<=0 && m<2.3) satu(14+v.lvl*1.6);
+    } else if(v.boss&&m<2&&v.cd<0){ v.lataus=.9; v.cd=2.5; }
+    else if(m>.8){
+      const s=(v.boss?1.6:1.9)*dt/m, x=v.x+dx*s, y=v.y+dy*s;
+      if(!ruutu(Math.round(x),Math.round(y)).vesi&&!kyla(x,y)){ v.x=x; v.y=y; }
+    } else if(v.cd<0){ v.cd=1.2; satu(5+v.lvl*.9); }
+    if(!hp||!viholliset.length) break;
+  }
+  viholliset=viholliset.filter(v=>v.boss?Math.hypot(v.x-p.x,v.y-p.y)<30:Math.hypot(v.x-p.x,v.y-p.y)<14);
+};
+
+const lemmikkiKuva=document.createElement('canvas'); let kuvaAvain='';
+const vanhaPiirra=piirra;
+piirra=function(t){
+  vanhaPiirra(t);
+  const W=c.clientWidth, H=c.clientHeight;
+  if(p.lemmikki){
+    const a=p.lemmikki.id+':'+p.lemmikki.v;
+    if(a!==kuvaAvain){ kuvaAvain=a; piirraMonsteri(lemmikkiKuva,MONSTERIT[p.lemmikki.id],p.lemmikki.v); }
+    g.drawImage(lemmikkiKuva,W/2-62,H/2-20+Math.sin(t/200)*4,42,42);
+  }
+  for(const v of viholliset){
+    const x=W/2+(v.x-p.x)*48, y=H/2+(v.y-p.y)*48, r=v.boss?30:14;
+    if(v.boss&&(x<0||x>W||y<0||y>H)){
+      const mx=Math.max(30,Math.min(W-30,x)), my=Math.max(130,Math.min(H-150,y));
+      g.font='bold 16px sans-serif'; g.textAlign='center'; g.fillStyle='#ff3b3b'; g.fillText(`☠ ${v.lvl}`,mx,my); continue;
+    }
+    if(v.lataus>0) soikio(x,y,110*(1-v.lataus/.9),110*(1-v.lataus/.9),'#ff000055');
+    soikio(x,y+r,r,r/3,'#0005');
+    soikio(x,y,r,r,v.boss?'#5b0f2e':'#6b3fa0');
+    if(v.boss){ soikio(x-20,y-28,7,14,'#eee'); soikio(x+20,y-28,7,14,'#eee'); }
+    soikio(x-r*.35,y-r*.2,r*.18,r*.25,'#ffe14d'); soikio(x+r*.35,y-r*.2,r*.18,r*.25,'#ffe14d');
+    g.fillStyle='#000a'; g.fillRect(x-r,y-r-12,r*2,6);
+    g.fillStyle='#ff4d4d'; g.fillRect(x-r,y-r-12,r*2*v.hp/v.max,6);
+    g.font='bold 11px sans-serif'; g.textAlign='center'; g.fillStyle='#fff'; g.fillText((v.boss?'BOSS ':'')+'Lv '+v.lvl,x,y-r-16);
+  }
+  if(isku>0){
+    g.strokeStyle=HARVINAISUUDET[MIEKAT[p.miekka][1]].vari; g.lineWidth=8; g.beginPath();
+    g.arc(W/2,H/2,48*1.4*(1+lisa('kaari')),-isku*30,-isku*30+2.5); g.stroke();
+  }
+  $('#elama i').style.width=Math.max(0,100*hp/maxHp())+'%';
+  $('#elama span').textContent=`${Math.ceil(hp)} / ${maxHp()}`;
+};
+
+valikot.aseet=()=>'<h2>Miekat</h2>'+MIEKAT.map((m,i)=>rivi(`${p.miekat.includes(i)?m[0]:'???'}<br><small style="color:${HARVINAISUUDET[m[1]].vari}">${HARVINAISUUDET[m[1]].nimi} · vahinko ${m[2]}</small>`,
+  p.miekat.includes(i)?nappiH(`data-miekka="${i}"`,p.miekka===i?'Käytössä':'Valitse',p.miekka===i):'')).join('');
+const lemmikkiTeksti=o=>`${nimiKoko(o.id,o.v)}<br><small>+${Math.round(lemmikkiLisa(o)*100)} % ${LEMMIKIT[o.id%5][1]}</small>`;
+valikot.lemmikki=()=>'<h2>Lemmikki</h2>'+(p.lemmikki?rivi(lemmikkiTeksti(p.lemmikki),nappiH('data-pois="1"','Reppuun')):'<p>Ei lemmikkiä.</p>')+
+  p.inv.map((o,i)=>rivi(lemmikkiTeksti(o),nappiH(`data-lemmikki="${i}"`,'Valitse'))).join('');
+const palauta=()=>{ if(p.lemmikki) p.inv.push(p.lemmikki); p.lemmikki=null; };
+const vanhaAvaa=avaa;
+avaa=function(nimi){
+  vanhaAvaa(nimi);
+  const sido=(a,fn)=>ikkuna.querySelectorAll(`[data-${a}]`).forEach(b=>b.onclick=()=>{ fn(+b.dataset[a]); tallenna(); avaa(nimi); });
+  sido('miekka',i=>p.miekka=i);
+  sido('pois',palauta);
+  sido('lemmikki',i=>{ const [o]=p.inv.splice(i,1); palauta(); p.lemmikki=o; });
+};
+for(const [k,n] of [['aseet','⚔️ Miekat'],['lemmikki','🐾 Lemmikki']]){
+  const b=document.createElement('button'); b.textContent=n; b.onclick=()=>avaa(k); lista.append(b);
+}
+$('#lyonti').onpointerdown=e=>{ e.preventDefault(); lyo(); };
 </script>
 </body>
 </html>
