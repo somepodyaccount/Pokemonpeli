@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Monsterimaa</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="peli"></canvas>
+<header id="hud"></header>
+<nav>
+  <button data-avaa="kauppa">Kauppa</button>
+  <button data-avaa="dex">Monsterikirja</button>
+  <button data-avaa="tehtava">Tehtävä</button>
+</nav>
+<div id="ohjain">
+  <button data-k="ArrowUp" aria-label="Ylös">▲</button>
+  <button data-k="ArrowLeft" aria-label="Vasen">◀</button>
+  <button data-k="ArrowDown" aria-label="Alas">▼</button>
+  <button data-k="ArrowRight" aria-label="Oikea">▶</button>
+</div>
+<div id="viesti" role="status"></div>
+<dialog id="ikkuna"></dialog>
+<script src="data.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
