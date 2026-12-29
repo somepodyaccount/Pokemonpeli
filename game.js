@@ -88,19 +88,27 @@ function arvoMonsteri(alue){
 }
 
 function piirraMonsteri(cv,m){
-  const k=cv.getContext('2d'), id=m.id;
-  cv.width=cv.height=150;
-  k.fillStyle=`hsl(${id*67%360} 65% 55%)`;
-  k.strokeStyle='#1d2b24'; k.lineWidth=4;
-  const muoto = pts => { k.beginPath(); pts.forEach(([x,y])=>k.lineTo(x,y)); k.closePath(); k.fill(); k.stroke(); };
-  const kulma = 20+id%4*8;
-  muoto([[35,70],[30,kulma],[70,45]]); muoto([[115,70],[120,kulma],[80,45]]);
-  k.beginPath(); k.ellipse(75,90,40+id%3*8,45-id%2*8,0,0,7); k.fill(); k.stroke();
-  for(const x of id%5===0?[75]:[58,92]){
-    k.fillStyle='#fff'; k.beginPath(); k.arc(x,78,11,0,7); k.fill(); k.stroke();
-    k.fillStyle='#1d2b24'; k.beginPath(); k.arc(x,80,5,0,7); k.fill();
+  const k=cv.getContext('2d'), id=m.id, savy=id*67%360, vari=HARVINAISUUDET[m.h].vari;
+  cv.width=cv.height=300; k.setTransform(2,0,0,2,0,0);
+  const liuku=(x,y,r,a,b)=>{ const l=k.createRadialGradient(x,y,2,x,y,r); l.addColorStop(0,a); l.addColorStop(1,b); return l; };
+  const soikio=(x,y,rx,ry,f,viiva=true)=>{ k.fillStyle=f; k.beginPath(); k.ellipse(x,y,rx,ry,0,0,7); k.fill(); if(viiva) k.stroke(); };
+  soikio(75,75,72,72,liuku(75,75,72,vari+'99',vari+'00'),false);
+  soikio(75,136,45,8,'#0004',false);
+  k.strokeStyle=`hsl(${savy} 50% 18%)`; k.lineWidth=3; k.lineJoin='round';
+  const iho=liuku(60,65,75,`hsl(${savy} 90% 75%)`,`hsl(${savy} 65% 42%)`);
+  const muoto=p=>{ k.fillStyle=iho; k.beginPath(); k.moveTo(...p[0]); k.quadraticCurveTo(...p[1],...p[2]); k.quadraticCurveTo(...p[3],...p[0]); k.fill(); k.stroke(); };
+  const korva=16+id%4*9;
+  muoto([[38,72],[18,korva],[62,48],[55,65]]); muoto([[112,72],[132,korva],[88,48],[95,65]]);
+  muoto([[105,112],[150,115-id%3*20],[138,75],[128,112]]);
+  soikio(55,130,14,9,iho); soikio(95,130,14,9,iho);
+  soikio(75,92,38+id%3*6,42-id%2*6,iho);
+  soikio(75,108,22,20,`hsl(${(savy+40)%360} 85% 85%)`,false);
+  for(const x of id%5===0?[75]:[59,91]){
+    soikio(x,80,12,14,'#fff'); soikio(x,82,7,9,`hsl(${(savy+180)%360} 70% 30%)`,false);
+    soikio(x-3,78,3,3,'#fff',false);
   }
-  k.beginPath(); k.arc(75,100,14,.2,2.9); k.stroke();
+  soikio(48,98,7,4,'#ff6b8a88',false); soikio(102,98,7,4,'#ff6b8a88',false);
+  k.beginPath(); k.arc(75,96,9,.3,2.8); k.stroke();
 }
 
 // --- taistelu ---
@@ -180,36 +188,75 @@ function avaa(nimi){
 document.querySelectorAll('[data-avaa]').forEach(b=>b.onclick=()=>{ b.blur(); avaa(b.dataset.avaa); });
 
 // --- piirto ---
-function piirra(){
-  const W=c.width=innerWidth, H=c.height=innerHeight;
-  const nx=Math.ceil(W/RUUTU/2)+1, ny=Math.ceil(H/RUUTU/2)+1;
+const soikio=(x,y,rx,ry,f)=>{ g.fillStyle=f; g.beginPath(); g.ellipse(x,y,rx,ry,0,0,7); g.fill(); };
+function piirra(t){
+  const W=c.clientWidth, H=c.clientHeight, d=Math.min(2,devicePixelRatio||1);
+  if(c.width!==Math.round(W*d)||c.height!==Math.round(H*d)){ c.width=Math.round(W*d); c.height=Math.round(H*d); }
+  g.setTransform(d,0,0,d,0,0);
+  const R=48, nx=Math.ceil(W/R/2)+1, ny=Math.ceil(H/R/2)+1, puskat=[];
   for(let y=Math.round(p.y)-ny;y<=Math.round(p.y)+ny;y++)
   for(let x=Math.round(p.x)-nx;x<=Math.round(p.x)+nx;x++){
-    const r=ruutu(x,y), a=ALUEET[r.alue];
-    const sx=Math.floor(W/2+(x-p.x-.5)*RUUTU), sy=Math.floor(H/2+(y-p.y-.5)*RUUTU);
-    g.fillStyle=r.vesi?'#4aa8d8':a.maa; g.fillRect(sx,sy,RUUTU+1,RUUTU+1);
-    if(r.puska && !r.vesi){
-      g.fillStyle=a.puska;
-      for(const [i,j] of [[4,8],[18,3],[12,20]]){
-        g.beginPath(); g.moveTo(sx+i,sy+j+18); g.lineTo(sx+i+9,sy+j); g.lineTo(sx+i+18,sy+j+18); g.fill();
-      }
+    const r=ruutu(x,y), a=ALUEET[r.alue], v=arpa(x,y,7), w=arpa(x,y,8);
+    const sx=Math.floor(W/2+(x-p.x-.5)*R), sy=Math.floor(H/2+(y-p.y-.5)*R);
+    g.fillStyle=r.vesi?'#2f97d0':a.maa; g.fillRect(sx,sy,R+1,R+1);
+    g.fillStyle=v>.5?'#ffffff12':'#00000010'; g.fillRect(sx,sy,R+1,R+1);
+    if(r.vesi){
+      const aalto=Math.sin(t/500+x+y*2);
+      soikio(sx+24+aalto*6,sy+14+w*20,11,2,'#ffffff66');
+      g.fillStyle='#e9f9ffcc';
+      if(!ruutu(x,y-1).vesi) g.fillRect(sx,sy,R+1,5+aalto*2);
+      if(!ruutu(x-1,y).vesi) g.fillRect(sx,sy,4,R+1);
+      if(!ruutu(x+1,y).vesi) g.fillRect(sx+R-4,sy,5,R+1);
+    } else if(r.puska) puskat.push([sx,sy,a.puska,x+y]);
+    else if(v<.12){
+      const kx=sx+10+w*26, ky=sy+12+v*180;
+      if(r.alue==='niitty'||r.alue==='metsa'){
+        const terä=w>.5?'#fff':'#ff8fc7';
+        for(let i=0;i<5;i++) soikio(kx+Math.cos(i*1.26)*4,ky+Math.sin(i*1.26)*4,3,3,terä);
+        soikio(kx,ky,2.5,2.5,'#ffd23f');
+      } else { soikio(kx+2,ky+4,9,4,'#0002'); soikio(kx,ky,8,6,'#9aa3ab'); soikio(kx-2,ky-2,4,2,'#d5dbe0'); }
     }
   }
-  if(hahmo.complete && hahmo.naturalWidth){
-    const k=64, l=k*hahmo.naturalWidth/hahmo.naturalHeight;
-    g.drawImage(hahmo,W/2-l/2,H/2-k+16,l,k);
-  } else {
-    g.fillStyle='#d9342b'; g.fillRect(W/2-11,H/2-10,22,24);
-    g.fillStyle='#f2c29b'; g.beginPath(); g.arc(W/2,H/2-18,11,0,7); g.fill();
+  for(const [sx,sy,vari,i] of puskat){
+    const h=Math.sin(t/600+i)*2.5;
+    soikio(sx+24,sy+40,23,8,'#0003');
+    g.lineCap='round';
+    for(let n=0;n<9;n++){
+      const bx=sx+5+n*4.8, pit=18+(n*7%11);
+      g.strokeStyle=n%2?vari:'#ffffff55'; g.lineWidth=n%2?6:2;
+      g.beginPath(); g.moveTo(bx,sy+40); g.quadraticCurveTo(bx,sy+28,bx+h+(n-4)*1.6,sy+40-pit); g.stroke();
+    }
+    soikio(sx+14,sy+36,12,9,vari); soikio(sx+33,sy+36,13,10,vari);
   }
+  const liikkuu=veto?(veto.dx||veto.dy):Object.values(nappi).some(Boolean);
+  const hyppy=liikkuu&&!ikkuna.open?Math.abs(Math.sin(t/110))*5:0, mx=W/2, my=H/2-hyppy;
+  soikio(mx,H/2+16,18,7,'#0005');
+  if(hahmo.complete && hahmo.naturalWidth){
+    const k=76, l=k*hahmo.naturalWidth/hahmo.naturalHeight;
+    g.drawImage(hahmo,mx-l/2,my-k+18,l,k);
+  } else {
+    soikio(mx-7,my+13,5,6,'#24324a'); soikio(mx+7,my+13,5,6,'#24324a');
+    soikio(mx,my+2,13,14,'#e0443a'); soikio(mx,my-17,13,13,'#f7c9a3');
+    soikio(mx,my-25,15,8,'#2456a6'); soikio(mx-5,my-16,2,3,'#222'); soikio(mx+5,my-16,2,3,'#222');
+  }
+  for(let i=0;i<18;i++) soikio((i*137+t/60+Math.sin(t/900+i)*30)%W,(i*241+t/90)%H,2,2,'#fff8');
+  const varjo=g.createRadialGradient(W/2,H/2,Math.min(W,H)*.35,W/2,H/2,Math.max(W,H)*.7);
+  varjo.addColorStop(0,'#0000'); varjo.addColorStop(1,'#08142a88');
+  g.fillStyle=varjo; g.fillRect(0,0,W,H);
   const alue=ALUEET[ruutu(Math.round(p.x),Math.round(p.y)).alue].nimi;
-  $('#hud').textContent=`${alue} | Taso ${taso()} | XP ${p.xp} | ${p.raha} € | Palloja ${p.pallot}`;
+  $('#hud').textContent=`${alue} · Taso ${taso()} · XP ${p.xp} · ${p.raha} € · Palloja ${p.pallot}`;
   // ilmainen apu, ettei peli jää jumiin
   if(!p.pallot && p.raha<30) p.pallot=3;
 }
+const valikko=$('#valikko'), lista=$('nav');
+const naytaValikko=auki=>{ lista.hidden=!auki; valikko.setAttribute('aria-expanded',auki); };
+valikko.onclick=()=>{ valikko.blur(); naytaValikko(lista.hidden); };
+lista.addEventListener('click',()=>naytaValikko(false));
+c.addEventListener('pointerdown',()=>naytaValikko(false));
+
 let aika=0;
 function silmukka(t){
   paivita(Math.min(.05,(t-aika)/1000)); aika=t;
-  piirra(); requestAnimationFrame(silmukka);
+  piirra(t); requestAnimationFrame(silmukka);
 }
 requestAnimationFrame(silmukka);

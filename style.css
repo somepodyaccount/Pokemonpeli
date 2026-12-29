@@ -18,3 +18,21 @@ body{-webkit-touch-callout:none}
 #tatti{position:fixed;width:100px;height:100px;margin:-50px;border-radius:50%;background:#fff5;border:3px solid #1d2b24;pointer-events:none}
 #tatti[hidden]{display:none}
 #tatti i{position:absolute;inset:28px;border-radius:50%;background:#ffcf40}
+
+/* uusi ulkoasu */
+canvas#peli{position:fixed;inset:0;width:100%;height:100%;image-rendering:auto}
+#hud,dialog,#viesti{background:linear-gradient(#fffdf2,#ffefbd);border:2px solid #fff;box-shadow:0 6px 20px #0006}
+#hud{right:72px;min-height:52px;font-size:13px;display:flex;align-items:center}
+button{background:linear-gradient(#ffe478,#ffb21f);border:2px solid #fff;box-shadow:0 4px 0 #b56a00,0 6px 12px #0005}
+#valikko{position:fixed;z-index:2;top:calc(8px + env(safe-area-inset-top));right:8px;width:54px;height:52px;font-size:24px}
+nav{left:auto;bottom:auto;right:8px;top:calc(72px + env(safe-area-inset-top));grid-template-columns:170px;gap:10px;z-index:2}
+nav[hidden]{display:none}
+dialog{border-radius:20px;text-align:center}
+dialog .rivi{text-align:left}
+dialog .napit{justify-content:center}
+dialog canvas{display:block;width:100%;height:210px;object-fit:contain;border-radius:14px;background:linear-gradient(#8fd3ff 0 62%,#7cc653 62%);animation:leiju 2s ease-in-out infinite alternate}
+progress{appearance:none;height:14px;margin-top:8px}
+progress::-webkit-progress-bar{background:#0002;border-radius:9px}
+progress::-webkit-progress-value{background:linear-gradient(#7df08a,#23a83c);border-radius:9px}
+@keyframes leiju{to{object-position:50% 30%}}
+@media (prefers-reduced-motion:reduce){dialog canvas{animation:none}}
